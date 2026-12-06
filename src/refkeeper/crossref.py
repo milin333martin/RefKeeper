@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import ssl
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -83,6 +84,30 @@ def parse_work(payload: dict) -> tuple[str, dict[str, str]]:
     return entry_type, {name: value for name, value in fields.items() if value}
 
 
+def bundled_ca_context() -> ssl.SSLContext:
+    """TLS context that trusts the certificate bundle shipped with the app."""
+    import certifi
+
+    return ssl.create_default_context(cafile=certifi.where())
+
+
+def _fetch(request: urllib.request.Request, timeout: float) -> dict:
+    """GET ``request`` as JSON.
+
+    The system certificate store is tried first so that corporate proxies keep
+    working. A standalone build has no usable system store on some platforms
+    (notably macOS), so a certificate failure is retried with the bundled one.
+    """
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            return json.load(response)
+    except urllib.error.URLError as error:
+        if not isinstance(error.reason, ssl.SSLError):
+            raise
+    with urllib.request.urlopen(request, timeout=timeout, context=bundled_ca_context()) as response:
+        return json.load(response)
+
+
 def lookup(doi: str, timeout: float = TIMEOUT_SECONDS) -> tuple[str, dict[str, str]] | None:
     """Fetch metadata for ``doi``. Returns ``None`` when offline or unknown."""
     request = urllib.request.Request(
@@ -90,8 +115,7 @@ def lookup(doi: str, timeout: float = TIMEOUT_SECONDS) -> tuple[str, dict[str, s
         headers={"User-Agent": f"RefKeeper/{__version__}"},
     )
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
-            return parse_work(json.load(response))
+        return parse_work(_fetch(request, timeout))
     except (urllib.error.URLError, TimeoutError, ValueError, OSError):
         log.debug("Crossref lookup failed for %s", doi, exc_info=True)
         return None

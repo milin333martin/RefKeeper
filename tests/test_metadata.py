@@ -72,3 +72,31 @@ def test_publisher_from_doi_prefix_then_text():
     assert metadata.find_publisher("10.1109/5.771073", "") == "IEEE"
     assert metadata.find_publisher("", "Printed by Pergamon Press, Oxford") == "Pergamon Press"
     assert metadata.find_publisher("", "nothing") == ""
+
+
+def test_compact_citation_headers():
+    springer = [TextLine("Shock Waves (2026) 36:22", 8)]
+    assert metadata.find_compact_header(springer) == ("Shock Waves", "36", "22")
+    aps = [TextLine("Phys. Rev. Lett. 116, 061102 (2016)", 8)]
+    assert metadata.find_compact_header(aps) == ("Phys. Rev. Lett.", "116", "061102")
+    assert metadata.find_compact_header([TextLine("An Ordinary Title (2020)", 16)]) == ("", "", "")
+
+
+def test_typesetting_stamp_is_not_a_volume():
+    assert metadata.find_volume_number_pages("0123456789().: V,-vol 123") == ("", "", "")
+
+
+def test_authors_found_when_metadata_title_cannot_be_located():
+    # The page wraps the title differently from the PDF property, so its end
+    # cannot be matched; the author search must not restart at the running head.
+    lines = [
+        TextLine("Shock Waves (2026) 36:22", 8),
+        TextLine("ORIGINAL ARTICLE", 9),
+        TextLine("Detonation propagation in weakly confined", 16),
+        TextLine("gases and other media", 16),
+        TextLine("Y. K. Wahba · X. C. Mi", 10),
+    ]
+    _, authors, _ = metadata.find_title_and_authors(
+        lines, meta_title="Detonation propagation in weakly confined gases: a study"
+    )
+    assert authors == ["Wahba, Y. K.", "Mi, X. C."]

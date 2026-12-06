@@ -44,6 +44,22 @@ def test_thesis_school_and_report_institution(pdfs):
     assert report["number"] == "TR-R-277"
 
 
+def test_springer_layout(pdfs):
+    result = extract(pdfs["springer"])
+    fields = result.fields
+    assert result.entry_type == "article"
+    assert fields["author"] == "Wahba, Y. K. and Mi, X. C. and Kiyanda, C. B. and Higgins, A. J."
+    assert fields["journal"] == "Shock Waves"
+    assert (fields["volume"], fields["pages"], fields["year"]) == ("36", "22", "2026")
+
+
+def test_failed_online_check_is_reported(pdfs, monkeypatch):
+    monkeypatch.setattr(crossref, "lookup", lambda doi: None)
+    result = extract(pdfs["springer"], online=True)
+    assert any("online check failed" in note for note in result.notes)
+    assert result.fields["journal"] == "Shock Waves"  # the offline reading is kept
+
+
 def test_unreadable_file_is_flagged_not_fatal(tmp_path):
     broken = tmp_path / "my_old_paper.pdf"
     broken.write_bytes(b"not a pdf at all")

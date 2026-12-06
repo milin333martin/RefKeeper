@@ -448,7 +448,7 @@ class App(ttk.Frame):
 
     # -- actions ----------------------------------------------------------
     def import_paths(self, paths: list[str]) -> None:
-        added, problems, last_key = 0, [], None
+        added, problems, remarks, last_key = 0, [], [], None
         for number, path in enumerate(paths, start=1):
             name = os.path.basename(path)
             self.status.set(f"Reading {number} of {len(paths)}: {name}")
@@ -459,6 +459,8 @@ class App(ttk.Frame):
                 entry, message = None, str(error)
             if entry:
                 added, last_key = added + 1, entry.key
+                if message != "ok":
+                    remarks.append(message)
             else:
                 problems.append(f"{name}: {message}")
         self.refresh(last_key)
@@ -466,6 +468,12 @@ class App(ttk.Frame):
         summary = f"Added {added} of {_plural(len(paths), 'PDF')}."
         if problems:
             summary += "  Skipped " + "; ".join(problems)
+        elif len(paths) == 1 and remarks:
+            summary += "  " + remarks[0].capitalize() + "."
+        else:
+            confirmed = sum("confirmed online" in remark for remark in remarks)
+            if confirmed:
+                summary += f"  {confirmed} confirmed online."
         self.status.set(summary[:240])
 
     def import_files(self) -> None:

@@ -20,7 +20,7 @@ icon = str(root / "packaging" / ("icon.icns" if is_mac else "icon.ico"))
 
 analysis = Analysis(
     [str(root / "packaging" / "launcher.py")],
-    datas=collect_data_files("refkeeper"),
+    datas=collect_data_files("refkeeper") + collect_data_files("certifi"),
     hiddenimports=["pytesseract", "pypdfium2"],
     excludes=["numpy", "matplotlib", "pytest", "reportlab"],
 )

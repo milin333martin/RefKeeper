@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -11,6 +12,8 @@ from pypdf import PdfReader
 from refkeeper.models import TextLine
 
 log = logging.getLogger(__name__)
+# pypdf reports every font it cannot fully decode; none of that is actionable here.
+logging.getLogger("pypdf").setLevel(logging.ERROR)
 
 #: Number of leading pages that are analysed.
 PAGES_TO_READ = 3
@@ -46,7 +49,8 @@ class PdfText:
 
 
 def _squash(text: str) -> str:
-    return " ".join(text.replace("\x00", "").split())
+    """Collapse whitespace and fold ligatures ("ﬁ" -> "fi") and similar forms."""
+    return " ".join(unicodedata.normalize("NFKC", text).replace("\x00", "").split())
 
 
 def _page_lines(page) -> list[TextLine]:

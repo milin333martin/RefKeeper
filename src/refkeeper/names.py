@@ -18,7 +18,8 @@ _NOT_NAME = frozenset(
     proceedings conference science sciences engineering introduction keywords faculty
     division corporation company press society national international memorandum
     submitted degree doctor master philosophy page volume number new york london
-    review letters transactions
+    review letters transactions original article paper note communication
+    short brief regular full open access editorial contents invited rapid
     """.split()
 )
 
@@ -29,6 +30,7 @@ _NAME_TOKEN = re.compile(
     r"|[A-ZÀ-Þ][A-ZÀ-Þ'’\-]+"  # ALL CAPS surname
     r"|(Mc|Mac|O'|D')[A-Z][a-z]+"
 )
+_SURNAME = re.compile(r"[A-ZÀ-Þ][a-zà-ÿ'’\-]+(-[A-ZÀ-Þ][a-zà-ÿ]+)?|[A-ZÀ-Þ'’\-]{3,}")
 _TITLES = re.compile(
     r"\b(Ph\.?D\.?|M\.?D\.?|Dr\.|Prof\.|M\.?Sc\.?|B\.?Sc\.?|Jr\.?|Senior Member|Member|"
     r"Fellow|IEEE|Student)\b,?"
@@ -47,8 +49,8 @@ def looks_like_name(candidate: str) -> bool:
             continue
         if lowered in _NOT_NAME or not _NAME_TOKEN.fullmatch(token):
             return False
-    # Initials alone ("A. B.") are not a name.
-    return any(len(token.strip(".")) > 2 for token in tokens)
+    # Initials alone ("A. B.") are not a name, but short surnames ("X. C. Mi") are.
+    return any(_SURNAME.fullmatch(token) for token in tokens)
 
 
 def to_last_first(name: str) -> str:

@@ -73,9 +73,11 @@ def _cmd_selfcheck(_args: argparse.Namespace) -> int:
     """Verify that the GUI toolkit and bundled data work in this build."""
     import tempfile
 
+    from refkeeper.crossref import bundled_ca_context
     from refkeeper.gui import create_app
     from refkeeper.library import Library
 
+    bundled_ca_context()  # fails if the certificate bundle was not packaged
     with tempfile.TemporaryDirectory() as home:
         library = Library(home)
         root, _app = create_app(library)

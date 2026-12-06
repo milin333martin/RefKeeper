@@ -12,6 +12,11 @@ from refkeeper.names import looks_like_name, parse_authors, to_last_first
         ("A. Einstein", ["Einstein, A."]),
         ("Maria de la Cruz", ["de la Cruz, Maria"]),
         ("Jane Doe1,2*, Jean-Pierre Serre3", ["Doe, Jane", "Serre, Jean-Pierre"]),
+        (
+            "Y. K. Wahba1 · X. C. Mi2,3 · C. B. Kiyanda4 · A. J. Higgins1",
+            ["Wahba, Y. K.", "Mi, X. C.", "Kiyanda, C. B.", "Higgins, A. J."],
+        ),
+        ("ORIGINAL ARTICLE", []),
         ("wcohen@research.att.com", []),
         ("Department of Physics, University of Nowhere", []),
         ("Under Axial Compression", ["Compression, Under Axial"]),  # see note below

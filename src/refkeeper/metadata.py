@@ -173,6 +173,10 @@ def find_title_and_authors(
     confident = bool(title)
     if not title:
         title, title_end, confident = _title_from_layout(head)
+    elif title_end < 0:
+        # The title is known but could not be located on the page; without its
+        # position the author search would start at the running head.
+        _, title_end, _ = _title_from_layout(head)
 
     authors = _authors_after(head, title_end)
     if not authors:
@@ -230,6 +234,8 @@ def find_year(first_page: str, other_text: str = "", meta_created: str = "") -> 
 def find_volume_number_pages(text: str) -> tuple[str, str, str]:
     """Return ``(volume, number, pages)`` from a journal header."""
     volume = number = pages = ""
+    # Typesetting stamps such as "0123456789().: V,-vol 123" are not headers.
+    text = "\n".join(line for line in text.split("\n") if "0123456789" not in line)
     match = re.search(
         r"\b(?:vol(?:ume)?|bd|band|tome?)\.?\s*([0-9]{1,4}|[IVXLCDM]{1,8})\b", text, re.IGNORECASE
     )
@@ -274,6 +280,35 @@ def find_journal(lines: list[TextLine], title: str) -> str:
         if 5 < len(name) < 110 and JOURNAL.search(name):
             return _title_case(name)
     return ""
+
+
+_COMPACT_HEADERS = (
+    # "Shock Waves (2026) 36:22"
+    re.compile(
+        r"^(?P<journal>[A-Z][\w&.,' \-]{2,80}?)\s*\((?:1[5-9]\d\d|20\d\d)\)\s*"
+        r"(?P<volume>\d{1,4})\s*:\s*(?P<pages>[\w\-–]+)$"
+    ),
+    # "Phys. Rev. Lett. 116, 061102 (2016)"
+    re.compile(
+        r"^(?P<journal>[A-Z][\w&.' \-]{2,80}?)\s+(?P<volume>\d{1,4}),\s*"
+        r"(?P<pages>[\w\-–]+)\s*\((?:1[5-9]\d\d|20\d\d)\)$"
+    ),
+)
+
+
+def find_compact_header(lines: list[TextLine]) -> tuple[str, str, str]:
+    """Parse one-line citation headers into ``(journal, volume, pages)``.
+
+    Many publishers print the citation of the article itself as the first line
+    of the page. The last element is a page range or an article number.
+    """
+    for line in lines[:6]:
+        for pattern in _COMPACT_HEADERS:
+            match = pattern.match(line.text)
+            if match:
+                pages = re.sub(r"\s*[-–]\s*", "--", match["pages"])
+                return match["journal"].strip(" ,"), match["volume"], pages
+    return "", "", ""
 
 
 def find_booktitle(first_page: str, title: str) -> str:

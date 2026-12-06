@@ -72,6 +72,10 @@ def extract(path: str | Path, online: bool = False) -> Extraction:
         first_page
     )
     fields["journal"] = metadata.find_journal(doc.first_page, title)
+    header_journal, header_volume, header_pages = metadata.find_compact_header(doc.first_page)
+    if header_volume:
+        fields["journal"] = fields["journal"] or header_journal
+        fields["volume"], fields["pages"] = header_volume, fields["pages"] or header_pages
 
     entry_type, confidence = classifier.classify(
         doc.text[:CLASSIFIER_WINDOW],
@@ -84,7 +88,9 @@ def extract(path: str | Path, online: bool = False) -> Extraction:
     confirmed_online = False
     if online and fields["doi"]:
         found = crossref.lookup(fields["doi"])
-        if found and found[1].get("title"):
+        if not found:
+            notes.append("online check failed (no connection, or DOI unknown to Crossref)")
+        elif found[1].get("title"):
             remote_type, remote_fields = found
             if _titles_agree(fields["title"], remote_fields["title"]):
                 for name in ("journal", "booktitle", "school", "institution"):

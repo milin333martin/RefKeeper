@@ -99,6 +99,24 @@ DOCUMENTS: dict[str, tuple[int, str, list[tuple[int, str]]]] = {
             (10, "papers by Nyquist (1924) and Hartley (1928) on this subject."),
         ],
     ),
+    # Springer layout: one-line citation header, article-type label above the
+    # title, superscript affiliation numbers, typesetting stamp at the foot.
+    "springer": (
+        36,
+        "Detonation propagation in weakly confined gases",
+        [
+            (8, "Shock Waves (2026) 36:22"),
+            (8, "https://doi.org/10.1007/s00193-026-01274-4"),
+            (9, "ORIGINAL ARTICLE"),
+            (16, "Detonation propagation in weakly confined gases"),
+            (10, "Y. K. Wahba1 · X. C. Mi2,3 · C. B. Kiyanda4 · A. J. Higgins1"),
+            (8, "Received: 31 October 2025 / Revised: 27 April 2026 / Accepted: 17 May 2026"),
+            (8, "© The Author(s), under exclusive licence to Springer-Verlag GmbH Germany 2026"),
+            (10, "Abstract"),
+            (10, BODY),
+            (8, "0123456789().: V,-vol 123"),
+        ],
+    ),
     "with_metadata": (
         16,
         "Observation of Gravitational Waves from a Binary Black Hole Merger",
