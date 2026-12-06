@@ -87,7 +87,14 @@ jobs:
         run: |
           pip install build
           python -m build --outdir release
-      - name: Create GitHub Release
+      # A release drafted on the website already exists when the tag arrives;
+      # in that case the files are attached to it.
+      - name: Publish to the GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" release/* --title "RefKeeper $GITHUB_REF_NAME" --generate-notes
+        run: |
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" release/* --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" release/* --title "RefKeeper $GITHUB_REF_NAME" --generate-notes
+          fi
