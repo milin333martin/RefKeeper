@@ -1,0 +1,93 @@
+name: Release
+
+# Push a tag such as v0.1.0 to build the installers and publish a GitHub Release.
+# "Run workflow" in the Actions tab builds the installers without publishing.
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, target: windows-x64 }
+          - { os: macos-latest, target: macos-arm64 }
+          - { os: macos-15-intel, target: macos-x64 }
+          # Built on the oldest supported Ubuntu so the binary runs on older systems too.
+          - { os: ubuntu-22.04, target: linux-x64 }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: pip install ".[build,ocr]"
+
+      - name: Read version
+        id: version
+        run: echo "value=$(python -c 'import refkeeper; print(refkeeper.__version__)')" >> "$GITHUB_OUTPUT"
+      - name: Check that the tag matches the package version
+        if: github.ref_type == 'tag'
+        run: test "$GITHUB_REF_NAME" = "v${{ steps.version.outputs.value }}"
+
+      - name: Build
+        run: pyinstaller --noconfirm packaging/refkeeper.spec
+
+      - name: Self-check the built application
+        run: |
+          case "$RUNNER_OS" in
+            Linux)   xvfb-run -a dist/RefKeeper selfcheck ;;
+            macOS)   dist/RefKeeper.app/Contents/MacOS/RefKeeper selfcheck ;;
+            Windows) dist/RefKeeper.exe selfcheck ;;
+          esac
+
+      - name: Package
+        id: package
+        run: |
+          name="RefKeeper-${{ steps.version.outputs.value }}-${{ matrix.target }}"
+          case "$RUNNER_OS" in
+            Linux)   tar -C dist -czf "$name.tar.gz" RefKeeper;            file="$name.tar.gz" ;;
+            macOS)   ditto -c -k --keepParent dist/RefKeeper.app "$name.zip"; file="$name.zip" ;;
+            Windows) 7z a "$name.zip" ./dist/RefKeeper.exe;                file="$name.zip" ;;
+          esac
+          echo "file=$file" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.target }}
+          path: ${{ steps.package.outputs.file }}
+          if-no-files-found: error
+
+  publish:
+    name: Publish release
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          path: release
+          merge-multiple: true
+      - name: Build the Python package
+        run: |
+          pip install build
+          python -m build --outdir release
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" release/* --title "RefKeeper $GITHUB_REF_NAME" --generate-notes
