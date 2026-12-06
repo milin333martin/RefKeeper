@@ -125,28 +125,76 @@ to a language model, and shows a summary in which every statement carries a
 `\cite{key}` to one of your references. **Export cited .bib…** then writes a
 `.bib` file with exactly the papers the summary cites.
 
-Setup, once: open **AI settings…**, paste an
-[OpenAI API key](https://platform.openai.com/api-keys), press **Load list** and
-pick a model. The key is kept in your RefKeeper folder in a file only your user
-account can read; the `OPENAI_API_KEY` environment variable also works.
+#### Getting an API key
 
-Things to know before relying on it:
+The key comes from OpenAI's developer site, not from the ChatGPT app. ChatGPT's
+own settings page has no API keys.
+
+1. Go to [platform.openai.com/api-keys](https://platform.openai.com/api-keys)
+   and sign in. A ChatGPT login works. On a first visit you may be asked to
+   create an organization; any name will do.
+2. Choose **Create new secret key**, name it, and copy the key straight away.
+   OpenAI shows the full key only once.
+3. In RefKeeper open **Write summary… → AI settings…**, paste the key, press
+   **Load list** and pick a model, then **Save**. Load list also confirms that
+   the key works.
+
+The key is kept in your RefKeeper folder (`~/RefKeeper/api_key`) in a file only
+your user account can read. The `OPENAI_API_KEY` environment variable also
+works. Never put the key in a repository or share it.
+
+#### Paying for it
+
+API use is billed separately from ChatGPT. **A ChatGPT subscription does not by
+itself pay for API requests.**
+
+- With ChatGPT Free or Plus, add credit under
+  [Billing](https://platform.openai.com/settings/organization/billing) on the
+  developer site. A summary sends about 12,000 tokens, so a small amount lasts
+  a long time; the exact cost depends on the model.
+- Some subscriptions include monthly API credit that has to be claimed before
+  it can be used. See OpenAI's page on
+  [API credits for ChatGPT subscribers](https://developers.openai.com/api/docs/guides/chatgpt-api-credits)
+  for which plans qualify and how to claim it.
+- You can set a spending limit on the key in the developer site.
+
+#### Using a local model instead
+
+Any service that implements the OpenAI chat interface can be used, which makes
+the feature free and keeps your papers on your machine. With
+[Ollama](https://ollama.com), for example:
+
+1. Install Ollama and download a model with `ollama pull <model name>`.
+2. In **AI settings…** set the service address to `http://localhost:11434/v1`
+   and leave the key empty.
+3. Press **Load list**, pick the model, and **Save**.
+
+Expect weaker summaries than from a large hosted model, and slower ones on a
+laptop.
+
+#### If something goes wrong
+
+RefKeeper shows the service's answer in the summary window.
+
+| Message | Meaning | What to do |
+| --- | --- | --- |
+| The API key was rejected | The key is mistyped, deleted, or from another service | Create a new key and paste it into AI settings |
+| Rate limit reached or no credit left on the account | The key is valid but the account has no API credit | Add or claim credit under Billing, wait a minute, try again |
+| The model or address was not found | The model name does not exist for this account | Press **Load list** and pick a model from the list |
+| Could not reach … | No connection, or a local server that is not running | Check the network, or start the local server |
+| No passage in these papers mentions this topic | The search found nothing to send | Reword the topic, or check that the papers are not scans |
+
+#### Things to know before relying on it
 
 - **It is not offline.** Passages from your papers (about 12,000 tokens per
-  summary) are sent to the service you configured. Everything else in RefKeeper
-  stays on your computer.
-- **It costs money.** OpenAI bills your account per request; at this size a
-  summary is cheap, but the amount depends on the model you pick.
+  summary) are sent to the service you configured, and the window names that
+  service. Everything else in RefKeeper stays on your computer.
 - **It can be wrong.** The model is told to use only the supplied passages and
   to cite each claim, and RefKeeper flags citation keys that are not in your
   library, but a summary can still misread a paper or miss one. Treat it as a
   first draft and check it against the papers.
 - **Scanned papers are skipped** because they have no searchable text; the
   window says how many.
-- **Local models work too.** Any service that implements the OpenAI chat
-  interface can be used by changing the service address in AI settings, for
-  example a local Ollama server at `http://localhost:11434/v1`. Then nothing
-  leaves your machine.
 
 ### Command line
 
