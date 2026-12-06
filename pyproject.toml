@@ -1,0 +1,61 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "refkeeper"
+dynamic = ["version"]
+description = "Small offline reference manager: import PDFs, get typed BibTeX entries."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+authors = [{ name = "Milin Martin" }]
+keywords = ["bibtex", "reference-manager", "pdf", "citations", "latex"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Topic :: Text Processing :: Markup :: LaTeX",
+]
+dependencies = ["pypdf>=4.0"]
+
+[project.optional-dependencies]
+ocr = ["pytesseract>=0.3.10", "pypdfium2>=4.0"]
+dev = ["pytest>=8.0", "reportlab>=4.0", "ruff>=0.6"]
+build = ["pyinstaller>=6.0"]
+
+[project.urls]
+Homepage = "https://github.com/milin333martin/RefKeeper"
+Issues = "https://github.com/milin333martin/RefKeeper/issues"
+Changelog = "https://github.com/milin333martin/RefKeeper/blob/main/CHANGELOG.md"
+
+[project.scripts]
+refkeeper = "refkeeper.cli:main"
+
+[project.gui-scripts]
+refkeeper-gui = "refkeeper.gui:run"
+
+[tool.hatch.version]
+path = "src/refkeeper/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/refkeeper"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
+ignore = [
+    "RUF001",  # typographic characters in strings are intentional (en dashes, primes)
+    "E741",
+    "SIM905",  # word lists are easier to maintain as split strings
+]
