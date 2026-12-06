@@ -6,6 +6,17 @@ Notable changes to RefKeeper. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-06
+
+### Added
+
+- Export menu with an explicit choice between the selected references and the
+  whole library; the status bar shows how many references are selected.
+- AI summaries: a cited literature summary of what the library, or a selection,
+  says about a topic. Works with the OpenAI API or any compatible local server.
+  Includes `refkeeper summarize` on the command line.
+- Full text of each PDF is extracted on first use and cached for searching.
+
 ## [0.1.1] - 2026-12-06
 
 ### Fixed
@@ -37,6 +48,7 @@ Notable changes to RefKeeper. The format follows
 - Light and dark themes; the choice is remembered.
 - Command line: `refkeeper extract`, `add` and `export`.
 
-[Unreleased]: https://github.com/milin333martin/RefKeeper/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/milin333martin/RefKeeper/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/milin333martin/RefKeeper/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/milin333martin/RefKeeper/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/milin333martin/RefKeeper/releases/tag/v0.1.0

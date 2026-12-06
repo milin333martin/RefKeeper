@@ -161,3 +161,115 @@ def pdfs(tmp_path_factory) -> dict[str, Path]:
         paths[name] = folder / f"{name}.pdf"
         _write_pdf(paths[name], pages, title, lines)
     return paths
+
+
+# -- fixtures for the AI summary -------------------------------------------
+
+TOPIC_DOCUMENTS = {
+    # name -> (title, author, year, body sentences)
+    "channel": (
+        "Detonation Limits in Narrow Channels",
+        "Ada B. Stone",
+        "2019",
+        [
+            "Viscous boundary layers on the channel walls remove momentum from the flow.",
+            "These wall losses produce a velocity deficit that grows as the channel narrows.",
+            "Below a critical height the detonation quenches and the shock decouples.",
+            "The boundary layer displacement thickness sets the critical height.",
+        ],
+    ),
+    "tube": (
+        "Quenching of Gaseous Detonations in Rough Tubes",
+        "Carl D. Reed",
+        "2021",
+        [
+            "Wall roughness thickens the boundary layer behind the leading shock.",
+            "Heat and momentum losses to the wall quench the detonation near the limit.",
+            "Quenching was observed when the tube diameter fell below thirteen cell widths.",
+        ],
+    ),
+    "unrelated": (
+        "Fast Rule Induction for Noisy Datasets",
+        "Eve F. Young",
+        "2020",
+        [
+            "Pruning strategies reduce the error rate of learned rule sets.",
+            "The algorithm scales nearly linearly with the number of training examples.",
+        ],
+    ),
+}
+
+
+@pytest.fixture(scope="session")
+def topic_pdfs(tmp_path_factory) -> dict[str, Path]:
+    """Three short papers with real sentences: two on one topic, one unrelated."""
+    folder = tmp_path_factory.mktemp("topic_pdfs")
+    paths = {}
+    for name, (title, author, year, sentences) in TOPIC_DOCUMENTS.items():
+        lines = [(9, f"Journal of Test Results, Vol. 3, No. 1, {year}"), (18, title), (12, author)]
+        lines += [(10, "Abstract")] + [(10, sentence) for sentence in sentences * 3]
+        paths[name] = folder / f"{name}.pdf"
+        _write_pdf(paths[name], 2, "", lines)
+    return paths
+
+
+class FakeModelServer:
+    """Local stand-in for an OpenAI-compatible service."""
+
+    def __init__(self) -> None:
+        import json
+        import threading
+        from http.server import BaseHTTPRequestHandler, HTTPServer
+
+        self.requests: list[dict] = []
+        self.status = 200
+        self.summary = "Losses at the wall quench the detonation \\cite{KEYS}."
+        outer = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def _send(self, status: int, body: dict) -> None:
+                data = json.dumps(body).encode()
+                self.send_response(status)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+            def do_GET(self) -> None:
+                self._send(200, {"data": [{"id": "model-b"}, {"id": "model-a"}]})
+
+            def do_POST(self) -> None:
+                body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                outer.requests.append(
+                    {"path": self.path, "auth": self.headers.get("Authorization"), "body": body}
+                )
+                if outer.status != 200:
+                    self._send(outer.status, {"error": {"message": "Incorrect API key provided."}})
+                    return
+                system, user = (message["content"] for message in body["messages"])
+                if "search terms" in system:
+                    reply = "wall losses, viscous, quenching, velocity deficit"
+                else:
+                    import re
+
+                    keys = list(dict.fromkeys(re.findall(r"excerpt from \[([^\]]+)\]", user)))
+                    reply = outer.summary.replace("KEYS", ",".join(keys))
+                self._send(200, {"choices": [{"message": {"role": "assistant", "content": reply}}]})
+
+            def log_message(self, *args) -> None:
+                pass
+
+        self._server = HTTPServer(("127.0.0.1", 0), Handler)
+        self.base_url = f"http://127.0.0.1:{self._server.server_port}/v1"
+        threading.Thread(target=self._server.serve_forever, daemon=True).start()
+
+    def close(self) -> None:
+        self._server.shutdown()
+        self._server.server_close()
+
+
+@pytest.fixture
+def model_server():
+    server = FakeModelServer()
+    yield server
+    server.close()

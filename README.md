@@ -46,7 +46,12 @@ needs no account, and works without a network connection.
 - **Editor** that shows each reference typeset as it will read in a
   bibliography, next to its BibTeX, and offers only the fields that apply to the
   entry type.
-- **Search**, copy to clipboard, `.bib` export, light and dark mode.
+- **Export what you need**: select references and export just those to a `.bib`
+  file, or export the whole library.
+- **AI summaries (optional)**: ask what your papers say about a topic and get a
+  short literature summary with `\cite{}` commands pointing at your own
+  references. Uses your OpenAI API key or a local model.
+- **Search**, copy to clipboard, light and dark mode.
 - **Honest about uncertainty**: references the engine is unsure of carry an
   amber ribbon until you have checked and saved them.
 
@@ -94,8 +99,9 @@ with the file name as title and a review flag.
 2. Select a reference to see its fields and BibTeX. Fix anything that is wrong
    and press **Save changes**. An amber ribbon marks the references worth
    checking.
-3. **Copy** the BibTeX of the selected references, or **Export library…** to
-   write a `.bib` file.
+3. **Copy** the BibTeX of the selected references, or use **Export .bib** to
+   write a file with either the selected references or the whole library.
+   Select several with Shift-click or Ctrl/Cmd-click; Ctrl/Cmd + A selects all.
 
 Double-click a reference to open its PDF.
 
@@ -105,9 +111,42 @@ Double-click a reference to open its PDF.
 | S | Save changes |
 | F | Search |
 | E | Export library |
+| A | Select all references |
 
 The library lives in `~/RefKeeper`
 (`library.db` and a `pdfs` folder); set `REFKEEPER_HOME` to move it.
+
+### AI summaries
+
+**Write summary…** opens a window where you describe a topic, for example
+"effect of boundary layers on detonation quenching". RefKeeper searches the
+full text of your papers for the passages that bear on it, sends those passages
+to a language model, and shows a summary in which every statement carries a
+`\cite{key}` to one of your references. **Export cited .bib…** then writes a
+`.bib` file with exactly the papers the summary cites.
+
+Setup, once: open **AI settings…**, paste an
+[OpenAI API key](https://platform.openai.com/api-keys), press **Load list** and
+pick a model. The key is kept in your RefKeeper folder in a file only your user
+account can read; the `OPENAI_API_KEY` environment variable also works.
+
+Things to know before relying on it:
+
+- **It is not offline.** Passages from your papers (about 12,000 tokens per
+  summary) are sent to the service you configured. Everything else in RefKeeper
+  stays on your computer.
+- **It costs money.** OpenAI bills your account per request; at this size a
+  summary is cheap, but the amount depends on the model you pick.
+- **It can be wrong.** The model is told to use only the supplied passages and
+  to cite each claim, and RefKeeper flags citation keys that are not in your
+  library, but a summary can still misread a paper or miss one. Treat it as a
+  first draft and check it against the papers.
+- **Scanned papers are skipped** because they have no searchable text; the
+  window says how many.
+- **Local models work too.** Any service that implements the OpenAI chat
+  interface can be used by changing the service address in AI settings, for
+  example a local Ollama server at `http://localhost:11434/v1`. Then nothing
+  leaves your machine.
 
 ### Command line
 
@@ -115,6 +154,7 @@ The library lives in `~/RefKeeper`
 refkeeper extract paper.pdf            # print BibTeX, store nothing
 refkeeper add *.pdf --online           # import, confirming via Crossref
 refkeeper export -o references.bib     # write the whole library
+refkeeper summarize "boundary layer effects on quenching" -o summary.tex
 ```
 
 ## How it works
@@ -138,6 +178,10 @@ a set of layout and text rules, each of which can be read and tested:
    ([`classifier.py`](src/refkeeper/classifier.py)).
 5. If a DOI is present and online confirmation is enabled, the Crossref record
    replaces the guess, provided its title agrees with the one on the page.
+6. For an AI summary, the stored PDFs are split into passages, ranked against
+   the topic on your computer ([`search.py`](src/refkeeper/search.py)), and
+   only the best passages go to the model
+   ([`summarize.py`](src/refkeeper/summarize.py)).
 
 ## Limitations
 

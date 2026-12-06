@@ -29,6 +29,11 @@ Most contributions will be extraction fixes. The rules live in three places:
 The interface lives in `gui.py` (layout and behaviour), `theme.py` (colours,
 fonts, widget styles) and `citation.py` (the typeset preview).
 
+The AI summary is split the same way: `fulltext.py` and `search.py` choose the
+passages, `summarize.py` builds the prompt, `llm.py` talks to the service. Its
+tests run against a local stand-in server (`FakeModelServer` in
+`tests/conftest.py`), so no API key is needed to run them.
+
 A fix should come with a test that reproduces the problem. Published PDFs are
 copyrighted, so do not add them to the repository: describe the title page as a
 list of `(font size, text)` lines in `tests/conftest.py`, as the existing

@@ -30,6 +30,13 @@ def _build_parser() -> argparse.ArgumentParser:
     export = commands.add_parser("export", help="write the library as BibTeX")
     export.add_argument("-o", "--output", type=Path, help="output file (default: stdout)")
 
+    summary = commands.add_parser(
+        "summarize", help="write a cited summary of what the library says about a topic"
+    )
+    summary.add_argument("topic")
+    summary.add_argument("--length", choices=["Short", "Medium", "Long"], default="Medium")
+    summary.add_argument("-o", "--output", type=Path, help="output file (default: stdout)")
+
     commands.add_parser("selfcheck", help="open and close the window once (used by release builds)")
     return parser
 
@@ -69,13 +76,43 @@ def _cmd_export(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_summarize(args: argparse.Namespace) -> int:
+    from refkeeper import settings
+    from refkeeper.library import Library
+    from refkeeper.llm import ChatClient, LLMError
+    from refkeeper.summarize import summarize
+
+    library = Library()
+    prefs = settings.load(library.home)
+    client = ChatClient(
+        settings.load_api_key(library.home), str(prefs["ai_model"]), str(prefs["ai_base_url"])
+    )
+    try:
+        result = summarize(
+            library,
+            library.entries(),
+            args.topic,
+            client,
+            args.length,
+            progress=lambda message: print(f"{message}…", file=sys.stderr),
+        )
+    except LLMError as error:
+        print(error, file=sys.stderr)
+        return 1
+    if args.output:
+        args.output.write_text(result.text + "\n", encoding="utf-8")
+    else:
+        print(result.text)
+    return 0
+
+
 def _cmd_selfcheck(_args: argparse.Namespace) -> int:
     """Verify that the GUI toolkit and bundled data work in this build."""
     import tempfile
 
-    from refkeeper.crossref import bundled_ca_context
     from refkeeper.gui import create_app
     from refkeeper.library import Library
+    from refkeeper.net import bundled_ca_context
 
     bundled_ca_context()  # fails if the certificate bundle was not packaged
     with tempfile.TemporaryDirectory() as home:
@@ -96,6 +133,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_add(args)
     if args.command == "export":
         return _cmd_export(args)
+    if args.command == "summarize":
+        return _cmd_summarize(args)
     if args.command == "selfcheck":
         return _cmd_selfcheck(args)
 

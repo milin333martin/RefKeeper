@@ -53,7 +53,7 @@ def test_certificate_failure_retries_with_bundled_store(monkeypatch):
     import ssl
     import urllib.error
 
-    from refkeeper import crossref
+    from refkeeper import crossref, net
 
     contexts = []
 
@@ -63,7 +63,7 @@ def test_certificate_failure_retries_with_bundled_store(monkeypatch):
             raise urllib.error.URLError(ssl.SSLCertVerificationError("no local issuer"))
         return io.BytesIO(b'{"message": {"type": "journal-article", "title": ["T"]}}')
 
-    monkeypatch.setattr(crossref.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(net.urllib.request, "urlopen", fake_urlopen)
     assert crossref.lookup("10.1/x") == ("article", {"title": "T"})
     assert contexts[0] is None and isinstance(contexts[1], ssl.SSLContext)
 
@@ -71,10 +71,10 @@ def test_certificate_failure_retries_with_bundled_store(monkeypatch):
 def test_lookup_returns_none_when_offline(monkeypatch):
     import urllib.error
 
-    from refkeeper import crossref
+    from refkeeper import crossref, net
 
     def fake_urlopen(request, timeout, context=None):
         raise urllib.error.URLError(OSError("network unreachable"))
 
-    monkeypatch.setattr(crossref.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(net.urllib.request, "urlopen", fake_urlopen)
     assert crossref.lookup("10.1/x") is None

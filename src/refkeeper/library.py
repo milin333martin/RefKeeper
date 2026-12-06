@@ -13,6 +13,7 @@ from pathlib import Path
 
 from refkeeper.bibtex import make_key, to_bibtex
 from refkeeper.extractor import extract
+from refkeeper.fulltext import read_full_text
 from refkeeper.models import Entry
 
 _SCHEMA = """
@@ -25,6 +26,13 @@ CREATE TABLE IF NOT EXISTS entries (
     sha1    TEXT,
     added   TEXT,
     review  INTEGER DEFAULT 0
+)
+"""
+# Extracted document text, cached because reading a long PDF takes seconds.
+_TEXT_SCHEMA = """
+CREATE TABLE IF NOT EXISTS texts (
+    entry_id  INTEGER PRIMARY KEY,
+    text      TEXT NOT NULL
 )
 """
 
@@ -47,6 +55,7 @@ class Library:
         self.pdf_dir.mkdir(parents=True, exist_ok=True)
         self._db = sqlite3.connect(str(self.home / "library.db"))
         self._db.execute(_SCHEMA)
+        self._db.execute(_TEXT_SCHEMA)
         self._db.commit()
 
     def close(self) -> None:
@@ -87,6 +96,17 @@ class Library:
     def pdf_path(self, entry: Entry) -> Path | None:
         path = self.pdf_dir / entry.pdf_name if entry.pdf_name else None
         return path if path and path.exists() else None
+
+    def full_text(self, entry: Entry) -> str:
+        """Text of the stored PDF, extracted on first use. ``""`` for scans."""
+        row = self._db.execute("SELECT text FROM texts WHERE entry_id = ?", (entry.id,)).fetchone()
+        if row:
+            return row[0]
+        path = self.pdf_path(entry)
+        text = read_full_text(path) if path else ""
+        self._db.execute("INSERT OR REPLACE INTO texts VALUES (?, ?)", (entry.id, text))
+        self._db.commit()
+        return text
 
     # -- changes ----------------------------------------------------------
     def import_pdf(self, source: str | Path, online: bool = False) -> tuple[Entry | None, str]:
@@ -147,6 +167,7 @@ class Library:
         if path:
             path.unlink()
         self._db.execute("DELETE FROM entries WHERE id = ?", (entry_id,))
+        self._db.execute("DELETE FROM texts WHERE entry_id = ?", (entry_id,))
         self._db.commit()
 
 

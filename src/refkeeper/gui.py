@@ -102,6 +102,7 @@ class App(ttk.Frame):
         self.prefs = settings.load(library.home)
         self.palette = theme.PALETTES.get(str(self.prefs["theme"]), theme.LIGHT)
         self._marker: tk.PhotoImage | None = None
+        self._shown = self._to_check = 0
 
         self.online = tk.BooleanVar(value=bool(self.prefs["online"]))
         self.search = tk.StringVar()
@@ -135,9 +136,15 @@ class App(ttk.Frame):
         ttk.Button(
             bar, text="Add folder…", style="Toolbar.TButton", command=self.import_folder
         ).pack(side="left", padx=(8, 0))
-        ttk.Button(bar, text="Export library…", style="Toolbar.TButton", command=self.export).pack(
-            side="left", padx=(8, 0)
+        self.export_button = ttk.Menubutton(bar, text="Export .bib", style="Toolbar.TMenubutton")
+        self.export_menu = tk.Menu(
+            self.export_button, tearoff=False, postcommand=self._fill_export_menu
         )
+        self.export_button.configure(menu=self.export_menu)
+        self.export_button.pack(side="left", padx=(8, 0))
+        ttk.Button(
+            bar, text="Write summary…", style="Toolbar.TButton", command=self.open_summary
+        ).pack(side="left", padx=(8, 0))
 
         self.theme_button = ttk.Button(bar, style="Toolbar.TButton", command=self.toggle_theme)
         self.theme_button.pack(side="right")
@@ -168,7 +175,9 @@ class App(ttk.Frame):
         self.table.pack(fill="both", expand=True, padx=6, pady=(4, 6))
         self._scrollbar = ttk.Scrollbar(frame, command=self.table.yview)
         self.table.configure(yscrollcommand=self._on_table_scrolled)
-        self.table.bind("<<TreeviewSelect>>", lambda _event: self._load_selection())
+        self.table.bind("<<TreeviewSelect>>", lambda _event: self._on_selection_changed())
+        modifier = "Command" if sys.platform == "darwin" else "Control"
+        self.table.bind(f"<{modifier}-a>", lambda _event: self.select_all())
         self.table.bind("<Double-1>", lambda _event: self.open_pdf())
         self.table.bind("<Delete>", lambda _event: self.delete())
 
@@ -286,7 +295,7 @@ class App(ttk.Frame):
         root.bind(f"<{modifier}-o>", lambda _event: self.import_files())
         root.bind(f"<{modifier}-s>", lambda _event: self.save())
         root.bind(f"<{modifier}-f>", lambda _event: self.search_box.focus_set())
-        root.bind(f"<{modifier}-e>", lambda _event: self.export())
+        root.bind(f"<{modifier}-e>", lambda _event: self.export_library())
 
     # -- appearance -------------------------------------------------------
     def apply_theme(self) -> None:
@@ -295,6 +304,7 @@ class App(ttk.Frame):
         self._theme_images = theme.apply(self.winfo_toplevel(), palette, self.fonts)
         theme.style_text(self.citation, palette, palette.surface)
         theme.style_text(self.preview, palette, palette.code)
+        theme.style_menu(self.export_menu, palette, self.fonts)
         self._marker = theme.bookmark_image(self, palette.review)
         self.theme_button.configure(text="Light mode" if palette.name == "dark" else "Dark mode")
         self.winfo_toplevel().configure(background=palette.background)
@@ -306,7 +316,7 @@ class App(ttk.Frame):
         self._save_prefs()
 
     def _save_prefs(self) -> None:
-        self.prefs = {"theme": self.palette.name, "online": self.online.get()}
+        self.prefs.update(theme=self.palette.name, online=self.online.get())
         settings.save(self.library.home, self.prefs)
 
     def _show_detail(self, visible: bool) -> None:
@@ -428,11 +438,26 @@ class App(ttk.Frame):
 
         total = len(entries) if not self.search.get() else len(self.library.entries())
         self._show_empty_state(total, len(entries))
-        to_check = sum(entry.needs_review for entry in entries)
-        summary = _plural(len(entries), "reference")
-        if to_check:
-            summary += f", {to_check} to check"
+        self._shown = len(entries)
+        self._to_check = sum(entry.needs_review for entry in entries)
+        self._update_count()
+
+    def _update_count(self) -> None:
+        summary = _plural(self._shown, "reference")
+        if self._to_check:
+            summary += f", {self._to_check} to check"
+        selected = len(self.table.selection())
+        if selected > 1:
+            summary += f", {selected} selected"
         self.count_label.configure(text=summary)
+
+    def _on_selection_changed(self) -> None:
+        self._update_count()
+        self._load_selection()
+
+    def select_all(self) -> str:
+        self.table.selection_set(self.table.get_children())
+        return "break"  # keep the platform's own handling of the shortcut from running
 
     def _load_selection(self) -> None:
         selected = self._selected()
@@ -556,22 +581,52 @@ class App(ttk.Frame):
         self.clipboard_append(export_bibtex(selected))
         self.status.set(f"Copied BibTeX for {_plural(len(selected), 'reference')}.")
 
-    def export(self) -> None:
-        """Export the selection if several rows are selected, else everything."""
-        selected = self._selected()
-        entries = selected if len(selected) > 1 else self.library.entries()
+    def _fill_export_menu(self) -> None:
+        """Rebuild the export menu so that it states how many references each choice covers."""
+        selected, total = len(self.table.selection()), len(self.library.entries())
+        self.export_menu.delete(0, "end")
+        self.export_menu.add_command(
+            label=f"Selected references ({selected})…",
+            command=self.export_selected,
+            state="normal" if selected else "disabled",
+        )
+        self.export_menu.add_command(
+            label=f"Whole library ({total})…",
+            command=self.export_library,
+            state="normal" if total else "disabled",
+        )
+
+    def export_selected(self) -> None:
+        self._export(self._selected(), "selection.bib")
+
+    def export_library(self) -> None:
+        self._export(self.library.entries(), "references.bib")
+
+    def _export(self, entries: list[Entry], suggested_name: str) -> None:
         if not entries:
             self.status.set("There is nothing to export yet.")
             return
         target = filedialog.asksaveasfilename(
-            title="Export library",
+            title=f"Export {_plural(len(entries), 'reference')}",
             defaultextension=".bib",
-            initialfile="references.bib",
+            initialfile=suggested_name,
             filetypes=[("BibTeX", "*.bib")],
         )
         if target:
-            Path(target).write_text(export_bibtex(entries), encoding="utf-8")
-            self.status.set(f"Exported {_plural(len(entries), 'reference')} to {target}.")
+            self.write_bib(entries, Path(target))
+
+    def write_bib(self, entries: list[Entry], target: Path) -> None:
+        target.write_text(export_bibtex(entries), encoding="utf-8")
+        self.status.set(f"Exported {_plural(len(entries), 'reference')} to {target}.")
+
+    def open_summary(self) -> None:
+        """Open the AI summary window for the selection, or for the whole library."""
+        from refkeeper.summary_window import SummaryWindow
+
+        if not self.library.entries():
+            self.status.set("Add some PDFs first; the summary is written from your library.")
+            return
+        SummaryWindow(self, self._selected())
 
     def open_pdf(self) -> None:
         selected = self._selected()

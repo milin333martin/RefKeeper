@@ -216,6 +216,24 @@ def apply(
         darkcolor=p.background,
     )
 
+    style.configure(
+        "Toolbar.TMenubutton",
+        background=p.background,
+        foreground=p.ink,
+        bordercolor=p.line,
+        lightcolor=p.background,
+        darkcolor=p.background,
+        arrowcolor=p.muted,
+        relief="raised",
+        padding=(12, 6),
+    )
+    style.map(
+        "Toolbar.TMenubutton",
+        background=[("active", p.hover)],
+        lightcolor=[("active", p.hover)],
+        darkcolor=[("active", p.hover)],
+    )
+
     for widget in ("TEntry", "TCombobox"):
         style.configure(
             widget,
@@ -346,4 +364,18 @@ def style_text(widget: tk.Text, palette: Palette, background: str) -> None:
         highlightthickness=0,
         borderwidth=0,
         relief="flat",
+    )
+
+
+def style_menu(menu: tk.Menu, palette: Palette, fonts: dict[str, tkfont.Font]) -> None:
+    """Classic Tk menus are not covered by ttk styles. macOS draws its own."""
+    menu.configure(
+        background=palette.surface,
+        foreground=palette.ink,
+        activebackground=palette.selection,
+        activeforeground=palette.ink,
+        disabledforeground=palette.muted,
+        borderwidth=1,
+        relief="flat",
+        font=fonts["ui"],
     )
